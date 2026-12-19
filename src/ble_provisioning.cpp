@@ -303,7 +303,10 @@ bool begin(const char *deviceId) {
   NimBLEDevice::setMTU(517);
   NimBLEDevice::setSecurityAuth(true, true, true);  // Bonding, MITM, Secure Connections.
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);
-  NimBLEDevice::setSecurityPasskey(pairingPasskey);
+  // NimBLE-Arduino invokes onPassKeyDisplay() when this value is its default
+  // sentinel; the callback returns our per-boot random passkey and publishes it
+  // to the LCD/main loop and Serial at the actual pairing event.
+  NimBLEDevice::setSecurityPasskey(123456);
   NimBLEDevice::setSecurityInitKey(BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID);
   NimBLEDevice::setSecurityRespKey(BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID);
 
