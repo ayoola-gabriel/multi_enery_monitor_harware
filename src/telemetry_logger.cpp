@@ -10,6 +10,7 @@ constexpr char LOGS_DIR[] = "/logs";
 constexpr char QUEUE_DIR[] = "/queue";
 constexpr char SYSTEM_DIR[] = "/system";
 constexpr char CSV_HEADER[] = "timestamp,voltage,current,power,energy,frequency,power_factor\n";
+volatile bool loggingEnabled = true;
 }
 
 namespace TelemetryLogger {
@@ -32,9 +33,16 @@ bool begin() {
   return true;
 }
 
+void setEnabled(bool enabled) { loggingEnabled = enabled; }
+
 bool append(const Telemetry &telemetry) {
+  if (!loggingEnabled) return true;
   if (!SdStorage::isInitialized() || telemetry.timestamp[0] == '\0') return false;
   if (!SdStorage::lock(1000)) return false;
+  if (!loggingEnabled || !SdStorage::isInitialized()) {
+    SdStorage::unlock();
+    return !loggingEnabled;
+  }
 
   char path[32];
   snprintf(path, sizeof(path), "/logs/%.4s-%.2s-%.2s.csv",

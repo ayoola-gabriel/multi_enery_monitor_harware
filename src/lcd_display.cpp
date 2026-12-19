@@ -19,6 +19,7 @@ LiquidCrystal lcd(Pins::LcdRs, Pins::LcdEnable, Pins::LcdD4, Pins::LcdD5,
 char displayedRows[2][17] = {{0}, {0}};
 uint8_t currentPage = 0;
 uint32_t lastPageChangeAt = 0;
+bool resetHoldOverlay = false;
 
 void writeRow(uint8_t row, const char *text) {
   char padded[17];
@@ -121,6 +122,7 @@ namespace LcdDisplay {
 void begin() {
   lcd.begin(16, 2);
   memset(displayedRows, 0, sizeof(displayedRows));
+  resetHoldOverlay = false;
   lastPageChangeAt = millis();
   Serial.printf("[LCD] 16x2 display ready; local display offset UTC%+d.\n",
                 LCD_UTC_OFFSET_HOURS);
@@ -135,11 +137,28 @@ void update(const PzemMeter::Reading *reading, const char *timestamp,
     currentPage = static_cast<uint8_t>((currentPage + pagesElapsed) % PAGE_COUNT);
     lastPageChangeAt += pagesElapsed * PAGE_INTERVAL_MS;
   }
+  if (resetHoldOverlay) return;
   render(reading, timestamp, wifiConnected, internetConnected);
 }
 
+void nextPage() {
+  currentPage = static_cast<uint8_t>((currentPage + 1) % PAGE_COUNT);
+  lastPageChangeAt = millis();
+  resetHoldOverlay = false;
+}
+
+void showResetHold(uint8_t secondsRemaining) {
+  char row2[17];
+  resetHoldOverlay = true;
+  snprintf(row2, sizeof(row2), "Release: %us",
+           static_cast<unsigned>(secondsRemaining));
+  writeRow(0, "Hold for reset");
+  writeRow(1, row2);
+}
+
 void print(const char *line1, const char *line2) {
+  resetHoldOverlay = false;
   writeRow(0, line1);
   writeRow(1, line2);
-  }
+}
 }  // namespace LcdDisplay

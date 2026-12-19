@@ -5,6 +5,8 @@
 #include "lcd_display.h"
 #include "memory_debug.h"
 #include "ble_provisioning.h"
+#include "factory_reset.h"
+#include "factory_reset_button.h"
 #include "measurement_task.h"
 #include "pins.h"
 #include "preferences_store.h"
@@ -97,6 +99,7 @@ void setup() {
   StatusLed::begin();
   LcdDisplay::begin();
   LcdDisplay::print("Energy Monitor", "Initializing...");
+  FactoryResetButton::begin();
   SupabaseClient::begin(hasStoredConfig ? &deviceConfig : nullptr);
   if (!MeasurementTask::begin(hasStoredConfig ? &deviceConfig : nullptr)) {
     Serial.println(F("[MEASURE] Critical: measurement task did not start."));
@@ -106,6 +109,20 @@ void setup() {
 
 void loop() {
   const uint32_t now = millis();
+  FactoryResetButton::update();
+  if (FactoryResetButton::takeFactoryReset()) {
+    FactoryReset::execute();
+  }
+  if (FactoryResetButton::takeShortPress()) {
+    LcdDisplay::nextPage();
+  }
+  if (FactoryResetButton::isHeld()) {
+    const uint32_t heldMs = FactoryResetButton::heldMilliseconds();
+    const uint8_t secondsRemaining = static_cast<uint8_t>(
+        (10000UL - heldMs + 999UL) / 1000UL);
+    LcdDisplay::showResetHold(secondsRemaining);
+  }
+
   // if (now - lastMemoryReportAt >= MEMORY_REPORT_INTERVAL_MS) {
   //   lastMemoryReportAt = now;
   //   MemoryDebug::report();

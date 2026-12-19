@@ -19,6 +19,7 @@ bool validateConfig(const DeviceConfig &config);
 bool saveConfig(const DeviceConfig &config);
 bool loadConfig(DeviceConfig &config);
 bool clearConfig();
+bool clearAll();
 uint32_t lastSuccessfulSync();
 bool setLastSuccessfulSync(uint32_t unixTime);
 uint32_t lastEnergyThreshold();

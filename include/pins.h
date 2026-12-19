@@ -22,4 +22,5 @@ constexpr uint8_t RtcSda = 21;
 constexpr uint8_t RtcScl = 22;
 
 constexpr uint8_t StatusLed = 13;
+constexpr uint8_t FactoryResetButton = 4;  // Momentary button from GPIO to GND.
 }  // namespace Pins

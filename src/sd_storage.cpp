@@ -5,6 +5,7 @@
 #include <SD.h>
 
 #include "pins.h"
+#include "sd_card_formatter.h"
 
 namespace {
 constexpr uint32_t SD_GROUND_OFF_MS = 100;
@@ -101,6 +102,32 @@ bool initialize() {
 }
 
 bool isInitialized() { return sdInitialized; }
+
+bool formatForFactoryReset() {
+  // Keep the shared SD mutex held so no logger or queue caller can touch the
+  // card while its filesystem is being destroyed and recreated.
+  if (!lock(5000)) {
+    Serial.println(F("[RESET] Could not lock SD storage for formatting."));
+    return false;
+  }
+  if (!sdInitialized) {
+    unlock();
+    Serial.println(F("[RESET] SD card is unavailable; format skipped."));
+    return false;
+  }
+
+  stopSdSpiInterface();
+  cycleSdGroundSwitch("Factory reset format");
+  pinMode(Pins::SdCs, OUTPUT);
+  digitalWrite(Pins::SdCs, HIGH);
+  SPI.begin(Pins::SdSck, Pins::SdMiso, Pins::SdMosi, Pins::SdCs);
+
+  const bool formatted = SdCardFormatter::formatFatVolume();
+  stopSdSpiInterface();
+  unlock();
+  return formatted;
+}
+
 bool lock(uint32_t timeoutMs) {
   return sdMutex != nullptr &&
          xSemaphoreTake(sdMutex, pdMS_TO_TICKS(timeoutMs)) == pdTRUE;

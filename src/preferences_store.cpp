@@ -112,6 +112,13 @@ bool clearConfig() {
   return begin() && preferences.remove(CONFIG_KEY);
 }
 
+bool clearAll() {
+  if (!begin()) return false;
+  const bool cleared = preferences.clear();
+  if (!cleared) Serial.println(F("[PREFS] Could not clear the energy namespace."));
+  return cleared;
+}
+
 uint32_t lastSuccessfulSync() {
   return begin() ? preferences.getUInt("last_sync", 0) : 0;
 }
