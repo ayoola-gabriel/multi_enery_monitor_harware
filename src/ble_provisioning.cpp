@@ -56,6 +56,7 @@ bool lastInternetConnected = false;
 bool lastTimeSynchronized = false;
 bool havePublishedStatus = false;
 uint32_t pairingPasskey = 0;
+bool pairingPinVisible = false;
 
 void setProvisionState(const char *state) {
   portENTER_CRITICAL(&pendingMux);
@@ -184,6 +185,9 @@ class ProvisioningServerCallbacks final : public NimBLEServerCallbacks {
 
   void onDisconnect(NimBLEServer *, NimBLEConnInfo &, int reason) override {
     (void)reason;
+    portENTER_CRITICAL(&pendingMux);
+    pairingPinVisible = false;
+    portEXIT_CRITICAL(&pendingMux);
     setProvisionState("ready");
     portENTER_CRITICAL(&pendingMux);
     advertisingRestartPending = true;
@@ -191,11 +195,17 @@ class ProvisioningServerCallbacks final : public NimBLEServerCallbacks {
   }
 
   uint32_t onPassKeyDisplay() override {
+    portENTER_CRITICAL(&pendingMux);
+    pairingPinVisible = true;
+    portEXIT_CRITICAL(&pendingMux);
     Serial.printf("[BLE] Pairing passkey: %06lu\n", static_cast<unsigned long>(pairingPasskey));
     return pairingPasskey;
   }
 
   void onAuthenticationComplete(NimBLEConnInfo &connInfo) override {
+    portENTER_CRITICAL(&pendingMux);
+    pairingPinVisible = false;
+    portEXIT_CRITICAL(&pendingMux);
     if (!connInfo.isEncrypted() || !connInfo.isAuthenticated()) {
       portENTER_CRITICAL(&pendingMux);
       securityDisconnectHandle = connInfo.getConnHandle();
@@ -288,6 +298,7 @@ bool begin(const char *deviceId) {
   }
 
   pairingPasskey = esp_random() % 1000000U;
+  pairingPinVisible = false;
   NimBLEDevice::init("EnergyMeter");
   NimBLEDevice::setMTU(517);
   NimBLEDevice::setSecurityAuth(true, true, true);  // Bonding, MITM, Secure Connections.
@@ -345,6 +356,17 @@ bool begin(const char *deviceId) {
   Serial.printf("[BLE] Pairing passkey for this boot: %06lu\n",
                 static_cast<unsigned long>(pairingPasskey));
   return true;
+}
+
+bool getPairingPin(char *buffer, size_t bufferSize) {
+  if (buffer == nullptr || bufferSize < 7) return false;
+  portENTER_CRITICAL(&pendingMux);
+  const bool visible = pairingPinVisible;
+  if (visible) {
+    snprintf(buffer, bufferSize, "%06lu", static_cast<unsigned long>(pairingPasskey));
+  }
+  portEXIT_CRITICAL(&pendingMux);
+  return visible;
 }
 
 bool update() {

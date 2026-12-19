@@ -190,6 +190,13 @@ void loop() {
   BleProvisioning::updateConnectionStatus(WifiManager::isConnected(),
                                           internetAvailable,
                                           RtcClock::isTimeValid());
+
+  char pairingPin[7] = {};
+  if (BleProvisioning::getPairingPin(pairingPin, sizeof(pairingPin))) {
+    LcdDisplay::showPairingPin(pairingPin);
+  } else {
+    LcdDisplay::clearPairingPin();
+  }
   
   LcdDisplay::update(hasValidMeasurement ? &latestReading : nullptr,
                      latestTimestamp[0] != '\0' ? latestTimestamp : nullptr,

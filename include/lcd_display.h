@@ -10,5 +10,7 @@ void update(const PzemMeter::Reading *reading, const char *timestamp,
             bool wifiConnected, bool internetConnected);
 void nextPage();
 void showResetHold(uint8_t secondsRemaining);
+void showPairingPin(const char *pin);
+void clearPairingPin();
 void print(const char *line1, const char *line2);
 }  // namespace LcdDisplay
