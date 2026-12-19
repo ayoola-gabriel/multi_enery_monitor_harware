@@ -19,8 +19,8 @@ namespace {
 constexpr size_t BATCH_LIMIT = 1;
 constexpr size_t PAYLOAD_CAPACITY = 6144;
 constexpr uint32_t UPLOAD_INTERVAL_MS = 60000;
-constexpr uint32_t RETRY_INTERVAL_MS = 60000;
-constexpr uint32_t DRAIN_INTERVAL_MS = 60000;
+constexpr uint32_t RETRY_INTERVAL_MS = 20000;
+constexpr uint32_t DRAIN_INTERVAL_MS = 20000;
 constexpr uint32_t HTTP_TIMEOUT_MS = 20000;
 constexpr char FUNCTION_NAME[] = "telemetry-ingest";
 
