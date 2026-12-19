@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 #include <LiquidCrystal.h>
+#include <RTClib.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "pins.h"
@@ -9,6 +11,8 @@
 namespace {
 constexpr uint8_t PAGE_COUNT = 6;
 constexpr uint32_t PAGE_INTERVAL_MS = 5000;
+// LCD display timezone only. The RTC, CSV logs, and cloud timestamps remain UTC.
+constexpr int8_t LCD_UTC_OFFSET_HOURS = 1;
 
 LiquidCrystal lcd(Pins::LcdRs, Pins::LcdEnable, Pins::LcdD4, Pins::LcdD5,
                   Pins::LcdD6, Pins::LcdD7);
@@ -29,6 +33,25 @@ void writeRow(uint8_t row, const char *text) {
   lcd.setCursor(0, row);
   lcd.write(reinterpret_cast<const uint8_t *>(padded), sizeof(padded) - 1);
   memcpy(displayedRows[row], padded, sizeof(padded));
+}
+
+bool getLocalDateTime(const char *timestamp, DateTime &localTime) {
+  if (timestamp == nullptr || strlen(timestamp) != 19 || timestamp[4] != '-' ||
+      timestamp[7] != '-' || timestamp[10] != 'T' || timestamp[13] != ':' ||
+      timestamp[16] != ':') {
+    return false;
+  }
+
+  int year, month, day, hour, minute, second;
+  if (sscanf(timestamp, "%4d-%2d-%2dT%2d:%2d:%2d", &year, &month, &day,
+             &hour, &minute, &second) != 6) {
+    return false;
+  }
+
+  const DateTime utcTime(year, month, day, hour, minute, second);
+  if (!utcTime.isValid()) return false;
+  localTime = utcTime + TimeSpan(0, LCD_UTC_OFFSET_HOURS, 0, 0);
+  return localTime.isValid();
 }
 
 void render(const PzemMeter::Reading *reading, const char *timestamp,
@@ -65,12 +88,18 @@ void render(const PzemMeter::Reading *reading, const char *timestamp,
       }
       break;
     case 3:
-      if (timestamp != nullptr && strlen(timestamp) >= 19) {
-        snprintf(row1, sizeof(row1), "Date %.10s", timestamp);
-        snprintf(row2, sizeof(row2), "Time %.8s", timestamp + 11);
-      } else {
-        snprintf(row1, sizeof(row1), "Date --");
-        snprintf(row2, sizeof(row2), "Time UNSYNCED");
+      {
+        DateTime localTime;
+        if (getLocalDateTime(timestamp, localTime)) {
+          snprintf(row1, sizeof(row1), "Date %04u-%02u-%02u", localTime.year(),
+                   localTime.month(), localTime.day());
+          snprintf(row2, sizeof(row2), "UTC%+d %02u:%02u:%02u",
+                   LCD_UTC_OFFSET_HOURS, localTime.hour(), localTime.minute(),
+                   localTime.second());
+        } else {
+          snprintf(row1, sizeof(row1), "Date --");
+          snprintf(row2, sizeof(row2), "UTC%+d UNSYNCED", LCD_UTC_OFFSET_HOURS);
+        }
       }
       break;
     case 4:
@@ -93,7 +122,8 @@ void begin() {
   lcd.begin(16, 2);
   memset(displayedRows, 0, sizeof(displayedRows));
   lastPageChangeAt = millis();
-  Serial.println(F("[LCD] 16x2 display ready."));
+  Serial.printf("[LCD] 16x2 display ready; local display offset UTC%+d.\n",
+                LCD_UTC_OFFSET_HOURS);
 }
 
 void update(const PzemMeter::Reading *reading, const char *timestamp,
