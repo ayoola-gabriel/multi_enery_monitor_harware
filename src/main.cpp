@@ -113,6 +113,9 @@ void loop() {
   if (FactoryResetButton::takeFactoryReset()) {
     FactoryReset::execute();
   }
+  if (FactoryResetButton::takePress()) {
+    StatusLed::onButtonPress();
+  }
   if (FactoryResetButton::takeShortPress()) {
     LcdDisplay::nextPage();
   }

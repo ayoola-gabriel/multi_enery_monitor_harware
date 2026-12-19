@@ -125,7 +125,12 @@ bool formatForFactoryReset() {
   const bool formatted = SdCardFormatter::formatFatVolume();
   stopSdSpiInterface();
   unlock();
-  return formatted;
+  if (!formatted) return false;
+
+  // Prove that the existing Arduino SD stack can mount the freshly formatted
+  // volume before factory reset reports success and reboots.
+  Serial.println(F("[RESET] Verifying formatted card with the normal SD initializer."));
+  return initialize();
 }
 
 bool lock(uint32_t timeoutMs) {

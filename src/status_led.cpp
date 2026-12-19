@@ -9,6 +9,7 @@
 
 namespace {
 constexpr uint32_t PULSE_DURATION_MS = 100;
+constexpr uint32_t BUTTON_PULSE_DURATION_MS = 160;
 constexpr uint32_t PULSE_GAP_MS = 150;
 
 uint32_t processedThreshold = 0;
@@ -18,6 +19,8 @@ uint32_t pulseEndedAt = 0;
 bool thresholdInitialized = false;
 bool hasEnergyValue = false;
 bool pulseActive = false;
+bool buttonPulsePending = false;
+uint32_t activePulseDurationMs = PULSE_DURATION_MS;
 }
 
 namespace StatusLed {
@@ -48,14 +51,25 @@ void onEnergy(float energyKwh) {
   }
 }
 
+void onButtonPress() { buttonPulsePending = true; }
+
 void update() {
   const uint32_t now = millis();
   if (pulseActive) {
-    if (now - pulseStartedAt >= PULSE_DURATION_MS) {
+    if (now - pulseStartedAt >= activePulseDurationMs) {
       digitalWrite(Pins::StatusLed, LOW);
       pulseActive = false;
       pulseEndedAt = now;
     }
+    return;
+  }
+
+  if (buttonPulsePending) {
+    buttonPulsePending = false;
+    digitalWrite(Pins::StatusLed, HIGH);
+    pulseStartedAt = now;
+    activePulseDurationMs = BUTTON_PULSE_DURATION_MS;
+    pulseActive = true;
     return;
   }
 
@@ -74,6 +88,7 @@ void update() {
   processedThreshold = nextThreshold;
   digitalWrite(Pins::StatusLed, HIGH);
   pulseStartedAt = now;
+  activePulseDurationMs = PULSE_DURATION_MS;
   pulseActive = true;
 }
 }  // namespace StatusLed

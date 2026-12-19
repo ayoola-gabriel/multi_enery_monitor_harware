@@ -10,6 +10,7 @@
 
 namespace {
 constexpr uint32_t DEFAULT_INTERVAL_MS = 1000;
+constexpr uint32_t SD_ERROR_REPORT_INTERVAL_MS = 10000;
 TaskHandle_t measurementHandle = nullptr;
 QueueHandle_t sampleQueue = nullptr;
 uint32_t measurementIntervalMs = DEFAULT_INTERVAL_MS;
@@ -17,6 +18,8 @@ char configuredDeviceId[33] = {};
 portMUX_TYPE deviceIdMux = portMUX_INITIALIZER_UNLOCKED;
 void measurementLoop(void *) {
   TickType_t wakeAt = xTaskGetTickCount();
+  uint32_t lastSdErrorAt = 0;
+  bool sdErrorReported = false;
   for (;;) {
     MeasurementTask::Sample sample{};
     PzemMeter::Reading reading{};
@@ -50,7 +53,14 @@ void measurementLoop(void *) {
         telemetry.powerFactor = reading.powerFactor;
         sample.telemetry = telemetry;
         if (!TelemetryLogger::append(telemetry)) {
-          Serial.println(F("[LOG] Measurement could not be stored on SD."));
+          const uint32_t now = millis();
+          if (!sdErrorReported || now - lastSdErrorAt >= SD_ERROR_REPORT_INTERVAL_MS) {
+            Serial.println(F("[LOG] SD logging unavailable; measurement was not stored."));
+            lastSdErrorAt = now;
+            sdErrorReported = true;
+          }
+        } else {
+          sdErrorReported = false;
         }
       } else {
         Serial.printf("[MEASURE] time=UNSYNCED voltage=%.1f V current=%.3f A power=%.1f W energy=%.3f kWh frequency=%.1f Hz power_factor=%.2f\n",
