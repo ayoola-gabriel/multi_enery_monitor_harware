@@ -9,7 +9,7 @@
 #include "pins.h"
 
 namespace {
-constexpr uint8_t PAGE_COUNT = 6;
+constexpr uint8_t PAGE_COUNT = 7;
 constexpr uint32_t PAGE_INTERVAL_MS = 5000;
 // LCD display timezone only. The RTC, CSV logs, and cloud timestamps remain UTC.
 constexpr int8_t LCD_UTC_OFFSET_HOURS = 1;
@@ -57,7 +57,8 @@ bool getLocalDateTime(const char *timestamp, DateTime &localTime) {
 }
 
 void render(const PzemMeter::Reading *reading, const char *timestamp,
-            bool wifiConnected, bool internetConnected) {
+            bool wifiConnected, bool internetConnected, uint32_t sdFreeMb,
+            bool sdAvailable) {
   char row1[17] = {};
   char row2[17] = {};
 
@@ -108,9 +109,21 @@ void render(const PzemMeter::Reading *reading, const char *timestamp,
       snprintf(row1, sizeof(row1), "WiFi Status");
       snprintf(row2, sizeof(row2), "%s", wifiConnected ? "Connected" : "Disconnected");
       break;
-    default:
+    case 5:
       snprintf(row1, sizeof(row1), "Internet Status");
       snprintf(row2, sizeof(row2), "%s", internetConnected ? "Connected" : "Not connected");
+      break;
+    default:
+      snprintf(row1, sizeof(row1), "SD free memory");
+      if (!sdAvailable) {
+        snprintf(row2, sizeof(row2), "Card unavailable");
+      } else if (sdFreeMb < 100) {
+        snprintf(row2, sizeof(row2), "LOW %lu MB free",
+                 static_cast<unsigned long>(sdFreeMb));
+      } else {
+        snprintf(row2, sizeof(row2), "%lu MB free",
+                 static_cast<unsigned long>(sdFreeMb));
+      }
       break;
   }
 
@@ -130,7 +143,8 @@ void begin() {
 }
 
 void update(const PzemMeter::Reading *reading, const char *timestamp,
-            bool wifiConnected, bool internetConnected) {
+            bool wifiConnected, bool internetConnected, uint32_t sdFreeMb,
+            bool sdAvailable) {
   const uint32_t now = millis();
   const uint32_t elapsed = now - lastPageChangeAt;
   if (elapsed >= PAGE_INTERVAL_MS) {
@@ -139,7 +153,8 @@ void update(const PzemMeter::Reading *reading, const char *timestamp,
     lastPageChangeAt += pagesElapsed * PAGE_INTERVAL_MS;
   }
   if (activeOverlay != Overlay::None) return;
-  render(reading, timestamp, wifiConnected, internetConnected);
+  render(reading, timestamp, wifiConnected, internetConnected, sdFreeMb,
+         sdAvailable);
 }
 
 void nextPage() {

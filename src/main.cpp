@@ -25,8 +25,14 @@ constexpr uint32_t CLOUD_RECORD_INTERVAL_MS = 60000;
 constexpr uint32_t MEMORY_REPORT_INTERVAL_MS = 30000;
 constexpr uint32_t NTP_RETRY_INTERVAL_MS = 5000;
 constexpr uint32_t NTP_RESYNC_INTERVAL_MS = 6UL * 60UL * 60UL * 1000UL;
+constexpr uint32_t SD_SPACE_REFRESH_INTERVAL_MS = 10000;
+constexpr uint64_t LOW_SD_SPACE_BYTES = 100ULL * 1024ULL * 1024ULL;
 uint32_t lastMemoryReportAt = 0;
 uint32_t nextNtpCheckAt = 0;
+uint32_t nextSdSpaceCheckAt = 0;
+uint32_t sdFreeMegabytes = 0;
+bool sdSpaceAvailable = false;
+bool lowSdSpaceState = false;
 bool ntpConfigured = false;
 PreferencesStore::DeviceConfig deviceConfig{};
 bool hasStoredConfig = false;
@@ -126,6 +132,23 @@ void loop() {
     LcdDisplay::showResetHold(secondsRemaining);
   }
 
+  if (static_cast<int32_t>(now - nextSdSpaceCheckAt) >= 0) {
+    nextSdSpaceCheckAt = now + SD_SPACE_REFRESH_INTERVAL_MS;
+    uint64_t freeBytes = 0;
+    sdSpaceAvailable = SdStorage::getFreeBytes(freeBytes);
+    if (sdSpaceAvailable) {
+      sdFreeMegabytes = static_cast<uint32_t>(freeBytes / (1024ULL * 1024ULL));
+    }
+    const bool lowSpace = sdSpaceAvailable && freeBytes < LOW_SD_SPACE_BYTES;
+    StatusLed::setLowStorageWarning(lowSpace);
+    if (lowSpace != lowSdSpaceState) {
+      Serial.printf("[STORAGE] SD free space %s 100 MB threshold (%lu MB available).\n",
+                    lowSpace ? "below" : "above",
+                    static_cast<unsigned long>(sdFreeMegabytes));
+      lowSdSpaceState = lowSpace;
+    }
+  }
+
   // if (now - lastMemoryReportAt >= MEMORY_REPORT_INTERVAL_MS) {
   //   lastMemoryReportAt = now;
   //   MemoryDebug::report();
@@ -203,5 +226,6 @@ void loop() {
   
   LcdDisplay::update(hasValidMeasurement ? &latestReading : nullptr,
                      latestTimestamp[0] != '\0' ? latestTimestamp : nullptr,
-                     WifiManager::isConnected(), internetAvailable);
+                     WifiManager::isConnected(), internetAvailable,
+                     sdFreeMegabytes, sdSpaceAvailable);
 }

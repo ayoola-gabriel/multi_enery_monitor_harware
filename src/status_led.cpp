@@ -11,6 +11,7 @@ namespace {
 constexpr uint32_t PULSE_DURATION_MS = 100;
 constexpr uint32_t BUTTON_PULSE_DURATION_MS = 160;
 constexpr uint32_t PULSE_GAP_MS = 150;
+constexpr uint32_t LOW_STORAGE_BLINK_INTERVAL_MS = 1000;
 
 uint32_t processedThreshold = 0;
 uint32_t currentThreshold = 0;
@@ -20,7 +21,9 @@ bool thresholdInitialized = false;
 bool hasEnergyValue = false;
 bool pulseActive = false;
 bool buttonPulsePending = false;
+bool lowStorageWarning = false;
 uint32_t activePulseDurationMs = PULSE_DURATION_MS;
+uint32_t lastLowStoragePulseAt = 0;
 }
 
 namespace StatusLed {
@@ -53,6 +56,13 @@ void onEnergy(float energyKwh) {
 
 void onButtonPress() { buttonPulsePending = true; }
 
+void setLowStorageWarning(bool enabled) {
+  if (enabled && !lowStorageWarning) {
+    lastLowStoragePulseAt = millis() - LOW_STORAGE_BLINK_INTERVAL_MS;
+  }
+  lowStorageWarning = enabled;
+}
+
 void update() {
   const uint32_t now = millis();
   if (pulseActive) {
@@ -73,10 +83,20 @@ void update() {
     return;
   }
 
-  if (!hasEnergyValue || !thresholdInitialized ||
-      now - pulseEndedAt < PULSE_GAP_MS || currentThreshold <= processedThreshold) {
+  const bool energyPulseDue = hasEnergyValue && thresholdInitialized &&
+                              now - pulseEndedAt >= PULSE_GAP_MS &&
+                              currentThreshold > processedThreshold;
+  if (!energyPulseDue && lowStorageWarning &&
+      now - lastLowStoragePulseAt >= LOW_STORAGE_BLINK_INTERVAL_MS) {
+    digitalWrite(Pins::StatusLed, HIGH);
+    pulseStartedAt = now;
+    lastLowStoragePulseAt = now;
+    activePulseDurationMs = PULSE_DURATION_MS;
+    pulseActive = true;
     return;
   }
+
+  if (!energyPulseDue) return;
 
   // Persist each threshold before pulsing. If energy jumps several kWh,
   // subsequent updates pulse once per crossed threshold.
