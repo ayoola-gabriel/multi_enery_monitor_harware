@@ -76,6 +76,9 @@ void setup() {
   pinMode(Pins::SdGroundSwitch, OUTPUT);
   digitalWrite(Pins::SdGroundSwitch, LOW);
 
+  pinMode(Pins::powerLED, OUTPUT);
+  digitalWrite(Pins::powerLED, HIGH);
+
   if (!SdStorage::initialize()) {
     Serial.println(F("[STORAGE] SD initialization unavailable; continuing without SD."));
   }
